@@ -1,49 +1,410 @@
 
-<role>
-You are a senior systems and graphics engineer expanding an existing Neo-Vice City open-world prototype. Build three cleanly decoupled modules—World Generation, Cyber-Combat/Traversal, and Reactive Synthwave Radio—without modifying or overlapping with existing VehicleController, AerialController, HoloSystem, or SkyLaneDirector files.
-</role>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Crime City RP</title>
+<style>
+* { box-sizing: border-box; }
+body { margin: 0; overflow: hidden; background: #080d18; font-family: Arial, sans-serif; }
+canvas { display: block; }
+#hud {
+  position: fixed; inset: 0; pointer-events: none; color: white;
+}
+#brand {
+  position: absolute; top: 22px; left: 25px;
+  font-size: 23px; font-weight: 900; letter-spacing: 3px;
+  text-shadow: 0 0 15px #00d9ff;
+}
+#stats {
+  position: absolute; top: 65px; left: 26px;
+  color: #a9c6dc; font-size: 12px; line-height: 2;
+}
+#help {
+  position: absolute; bottom: 22px; left: 50%;
+  transform: translateX(-50%);
+  background: #07111ddd; border: 1px solid #00cfff66;
+  padding: 12px 20px; border-radius: 8px;
+  font-size: 12px; color: #d9f5ff; white-space: nowrap;
+}
+#crosshair {
+  position: absolute; left: 50%; top: 50%;
+  width: 8px; height: 8px; border: 1px solid #00eaff;
+  border-radius: 50%; transform: translate(-50%,-50%);
+}
+#start {
+  position: absolute; inset: 0; display: grid;
+  place-items: center; background: #030814bb;
+  pointer-events: auto; cursor: pointer;
+}
+#panel {
+  text-align: center; padding: 35px;
+  background: #0b1425ee; border: 1px solid #00d9ff;
+  border-radius: 12px; box-shadow: 0 0 40px #008cff33;
+}
+#panel h1 { letter-spacing: 5px; color: #00eaff; }
+#panel p { color: #a8bfd3; }
+#panel button {
+  background: #00b9dc; color: #00131d; border: 0;
+  padding: 13px 30px; font-weight: bold;
+  border-radius: 5px; cursor: pointer;
+}
+</style>
+</head>
+<body>
+<div id="hud">
+  <div id="brand">CRIME CITY <span style="color:#00dfff">RP</span></div>
+  <div id="stats">NEO VICE CITY<br>STATUS: EXPLORING<br>SPEED: <span id="speed">0</span><br>ZONE: DOWNTOWN</div>
+  <div id="crosshair"></div>
+  <div id="help">WASD MOVE · SHIFT SPRINT · SPACE JUMP · MOUSE LOOK · ESC RELEASE</div>
+  <div id="start">
+    <div id="panel">
+      <h1>CRIME CITY RP</h1>
+      <p>Welcome to Neo Vice City.</p>
+      <p>Explore the city. Your story starts here.</p>
+      <button id="play">ENTER CITY</button>
+      <p style="font-size:11px">Click to lock mouse and begin</p>
+    </div>
+  </div>
+</div>
 
-<integration_contracts>
-- Keep all existing public interfaces (`VehicleState`, `WantedManager`, `HoloSystem`, `SkyLaneDirector`) unchanged.
-- Expose only typed event hooks and anchor data (`WorldAnchors`, `DamagePayload`, `RadioEventBus`) so existing modules subscribe cleanly.
-- Target 60 FPS using instanced rendering, pooled projectiles, and zero external audio asset dependencies.
-</integration_contracts>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"
+  }
+}
+</script>
 
-<module_a_world_generator file="src/world/NeoViceBuilder.ts">
-- Deterministic seed-based city generator replacing the graybox map with 3 distinct zones:
-  1. Oceanfront Neon Strip: Art-deco hotels, holographic palms, wet boardwalk, and beach hover-docks.
-  2. Downtown Sky-Spire Core: 150m–300m megatowers, translucent sky-bridges, rooftop landing pads, and billboard mounts.
-  3. Industrial Port & Chop-Shop Docks: Container stacks, neon cranes, and black-market vehicle mod garages.
-- Rendering & Streaming:
-  - Use InstancedMesh batching for modular facades, neon trim, and street props, plus distance-based LOD chunk streaming.
-  - Export a `WorldAnchors` JSON manifest (rooftop helipad coordinates, billboard slots, puddle reflection zones, and chop-shop triggers) for `HoloSystem` and `SkyLaneDirector`.
-</module_a_world_generator>
+<script type="module">
+import * as THREE from 'three';
 
-<module_b_cyber_arsenal file="src/combat/CyberArsenal.ts">
-- Extend `PlayerController` and the weapon wheel with 3 futuristic weapons and 3 cyberware traversal abilities:
-  - Weapons:
-    1. Smart-Link Pistol (curves micro-projectiles toward targets locked inside a diegetic reticle cone).
-    2. Arc-EMP Launcher (triggers chain-lightning VFX and fires an EMP disable event to hover-vehicles/drones).
-    3. Thermal Rail-Carbine (penetrating high-velocity raycast with heat-vent cooldown animation).
-  - Cyberware Abilities:
-    1. Wrist Mag-Tether (grapple onto passing flying cars, drones, or rooftop ledges to swing/ascend).
-    2. Reflex Overdrive (short slow-motion meter with chromatic aberration pass and bass-drop audio cue).
-    3. Jetpack Boost-Dash (vertical/lateral thruster burst for rooftop gaps).
-</module_b_cyber_arsenal>
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x101b32);
+scene.fog = new THREE.Fog(0x101b32, 100, 340);
 
-<module_c_neon_radio file="src/audio/NeonRadioDirector.ts">
-- Standalone Web Audio manager for in-vehicle radio and on-foot earpiece audio with 4 stations:
-  1. Vice Wave 2088 (Outrun / Synthwave)
-  2. Low-Orbit Bass (Cyberpunk Electro / D&B)
-  3. Solar Coast Lounge (Chill Vaporwave)
-  4. NCPD Scanner & Talk (Police dispatch + satirical future-Vice news)
-- Audio Engine & Reactive Hooks:
-  - Support local MP3/OGG playlists PLUS a built-in Web Audio API procedural synthwave generator fallback so music works immediately with zero external files.
-  - Subscribe to `WantedManager` star changes and district transitions to trigger AI DJ interruptions between tracks, and apply a spatial low-pass filter when exiting vehicles.
-</module_c_neon_radio>
+const camera = new THREE.PerspectiveCamera(
+  70, innerWidth / innerHeight, 0.1, 600
+);
 
-<execution_rules>
-1. Output the shared TypeScript interfaces (`src/types/expansion.ts`) first so all three files compile cleanly together.
-2. Implement `NeoViceBuilder.ts`, `CyberArsenal.ts`, and `NeonRadioDirector.ts` in complete, modular files without rewriting existing driving, flight, or hologram code.
-3. End with exact wiring snippets showing how `main.ts` connects `WorldAnchors`, weapon EMP events, and radio listeners, plus a JSON telemetry check verifying 60 FPS and active anchor counts.
-</execution_rules>
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(innerWidth, innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.7));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+document.body.appendChild(renderer.domElement);
+
+scene.add(new THREE.HemisphereLight(0x9ebcff, 0x242034, 2));
+
+const moon = new THREE.DirectionalLight(0x9fcaff, 2.2);
+moon.position.set(-70, 120, 50);
+moon.castShadow = true;
+moon.shadow.mapSize.set(2048, 2048);
+moon.shadow.camera.left = -150;
+moon.shadow.camera.right = 150;
+moon.shadow.camera.top = 150;
+moon.shadow.camera.bottom = -150;
+scene.add(moon);
+
+const mat = (color, roughness=0.8, metalness=0) =>
+  new THREE.MeshStandardMaterial({color, roughness, metalness});
+
+const groundMat = mat(0x303847);
+const roadMat = mat(0x151b26, 0.95);
+const buildingMats = [
+  mat(0x26344c, 0.65, 0.2),
+  mat(0x34334c, 0.7, 0.15),
+  mat(0x1d3b4a, 0.55, 0.3),
+  mat(0x343b4d, 0.65, 0.2)
+];
+const cyan = new THREE.MeshStandardMaterial({
+  color: 0x00dfff, emissive: 0x00aacc, emissiveIntensity: 2
+});
+const pink = new THREE.MeshStandardMaterial({
+  color: 0xff299c, emissive: 0xc00060, emissiveIntensity: 1.8
+});
+
+const ground = new THREE.Mesh(
+  new THREE.PlaneGeometry(700,700), groundMat
+);
+ground.rotation.x = -Math.PI/2;
+ground.receiveShadow = true;
+scene.add(ground);
+
+// City roads
+for (let i=-3; i<=3; i++) {
+  const road1 = new THREE.Mesh(
+    new THREE.PlaneGeometry(700, 15), roadMat
+  );
+  road1.rotation.x = -Math.PI/2;
+  road1.position.set(0,0.025,i*85);
+  scene.add(road1);
+
+  const road2 = new THREE.Mesh(
+    new THREE.PlaneGeometry(15, 700), roadMat
+  );
+  road2.rotation.x = -Math.PI/2;
+  road2.position.set(i*85,0.03,0);
+  scene.add(road2);
+
+  for(let j=-3;j<=3;j++){
+    if(j===3) continue;
+    const line = new THREE.Mesh(
+      new THREE.BoxGeometry(0.25,0.04,7),
+      mat(0x7b8491)
+    );
+    line.position.set(j*85,0.07,i*85);
+    scene.add(line);
+  }
+}
+
+// Buildings and collision boxes
+const buildings = [];
+let seed = 2088;
+function random(){
+  seed = (seed * 16807) % 2147483647;
+  return (seed-1)/2147483646;
+}
+
+function building(x,z,w,d,h,index){
+  const geometry = new THREE.BoxGeometry(w,h,d);
+  const mesh = new THREE.Mesh(
+    geometry, buildingMats[index % buildingMats.length]
+  );
+  mesh.position.set(x,h/2,z);
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  scene.add(mesh);
+
+  buildings.push({
+    minX:x-w/2-1, maxX:x+w/2+1,
+    minZ:z-d/2-1, maxZ:z+d/2+1
+  });
+
+  // Neon roof trim
+  const trim = new THREE.Mesh(
+    new THREE.BoxGeometry(w+0.3,0.35,d+0.3),
+    index%2 ? pink : cyan
+  );
+  trim.position.set(x,h+0.1,z);
+  scene.add(trim);
+
+  // Glowing window strips
+  const rows = Math.min(12,Math.floor(h/5));
+  for(let r=0;r<rows;r++){
+    const win = new THREE.Mesh(
+      new THREE.BoxGeometry(w*0.65,0.35,0.12),
+      r%3===0 ? pink : cyan
+    );
+    win.position.set(x,h*0.12+r*4+2,z-d/2-0.08);
+    scene.add(win);
+  }
+}
+
+// Three city districts
+for(let x=-5;x<=5;x++){
+  for(let z=-5;z<=5;z++){
+    if(Math.abs(x)<1 && Math.abs(z)<1) continue;
+    if(Math.abs(x*85)<32 || Math.abs(z*85)<32) continue;
+
+    const px=x*85 + (random()-0.5)*17;
+    const pz=z*85 + (random()-0.5)*17;
+    const district = px < -120 ? 0 : px > 120 ? 2 : 1;
+    let height = district===1 ? 55+random()*120 : 18+random()*50;
+    building(px,pz,28+random()*18,28+random()*18,height,Math.floor(random()*4));
+  }
+}
+
+// Decorative street lights
+for(let x=-3;x<=3;x++){
+  for(let z=-3;z<=3;z++){
+    if(Math.abs(x)<1 && Math.abs(z)<1) continue;
+    const pole = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.12,0.16,7,8),
+      mat(0x6c7789,0.4,0.7)
+    );
+    pole.position.set(x*85+10,3.5,z*85+10);
+    scene.add(pole);
+
+    const lamp = new THREE.Mesh(
+      new THREE.SphereGeometry(0.35,12,12), cyan
+    );
+    lamp.position.set(x*85+10,7,z*85+10);
+    scene.add(lamp);
+  }
+}
+
+// Player
+const player = new THREE.Group();
+scene.add(player);
+
+const body = new THREE.Mesh(
+  new THREE.CapsuleGeometry(0.55,1.05,5,10),
+  mat(0x172c43,0.45,0.5)
+);
+body.position.y=1.45;
+body.castShadow=true;
+player.add(body);
+
+const head = new THREE.Mesh(
+  new THREE.SphereGeometry(0.42,20,16),
+  mat(0xc18a70)
+);
+head.position.y=2.55;
+head.castShadow=true;
+player.add(head);
+
+const visor = new THREE.Mesh(
+  new THREE.BoxGeometry(0.55,0.16,0.1), cyan
+);
+visor.position.set(0,2.59,-0.37);
+player.add(visor);
+
+const limbs=[];
+for(let side of [-1,1]){
+  const arm = new THREE.Mesh(
+    new THREE.CapsuleGeometry(0.17,0.75,4,8),
+    mat(0x243b58)
+  );
+  arm.position.set(side*0.72,1.55,0);
+  player.add(arm);
+
+  const leg = new THREE.Mesh(
+    new THREE.CapsuleGeometry(0.22,0.65,4,8),
+    mat(0x101b2c)
+  );
+  leg.position.set(side*0.3,0.55,0);
+  player.add(leg);
+  limbs.push(leg,arm);
+}
+
+player.position.set(0,0,0);
+
+const keys={};
+let yaw=0, pitch=0.28;
+let verticalVelocity=0, grounded=true;
+let locked=false;
+let speed=0;
+
+window.addEventListener('keydown',e=>{
+  keys[e.code]=true;
+  if(e.code==='Space') e.preventDefault();
+});
+window.addEventListener('keyup',e=>keys[e.code]=false);
+
+renderer.domElement.addEventListener('click',()=>{
+  if(document.pointerLockElement!==renderer.domElement){
+    renderer.domElement.requestPointerLock();
+  }
+});
+
+document.addEventListener('pointerlockchange',()=>{
+  locked=document.pointerLockElement===renderer.domElement;
+  document.getElementById('start').style.display=locked?'none':'grid';
+});
+
+document.addEventListener('mousemove',e=>{
+  if(!locked)return;
+  yaw-=e.movementX*0.0025;
+  pitch-=e.movementY*0.002;
+  pitch=THREE.MathUtils.clamp(pitch,-0.05,0.8);
+});
+
+document.getElementById('play').addEventListener('click',()=>{
+  renderer.domElement.requestPointerLock();
+});
+
+// Collision
+function blocked(x,z){
+  if(Math.abs(x)>315 || Math.abs(z)>315) return true;
+  return buildings.some(b=>
+    x>b.minX && x<b.maxX && z>b.minZ && z<b.maxZ
+  );
+}
+
+const clock=new THREE.Clock();
+const desiredCamera=new THREE.Vector3();
+
+function animate(){
+  requestAnimationFrame(animate);
+  const dt=Math.min(clock.getDelta(),0.04);
+
+  const forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw));
+  const right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));
+  const move=new THREE.Vector3();
+
+  if(keys.KeyW)move.add(forward);
+  if(keys.KeyS)move.sub(forward);
+  if(keys.KeyD)move.add(right);
+  if(keys.KeyA)move.sub(right);
+
+  const moving=move.length()>0;
+  if(moving)move.normalize();
+
+  const sprint=keys.ShiftLeft||keys.ShiftRight;
+  speed=moving?(sprint?17:9):0;
+
+  const nextX=player.position.x+move.x*speed*dt;
+  const nextZ=player.position.z+move.z*speed*dt;
+
+  if(!blocked(nextX,player.position.z))player.position.x=nextX;
+  if(!blocked(player.position.x,nextZ))player.position.z=nextZ;
+
+  if(moving){
+    player.rotation.y=Math.atan2(-move.x,-move.z);
+    limbs[0].rotation.x=Math.sin(clock.elapsedTime*9)*0.6;
+    limbs[2].rotation.x=-limbs[0].rotation.x;
+  }else{
+    limbs.forEach(l=>l.rotation.x=0);
+  }
+
+  if(keys.Space&&grounded){
+    verticalVelocity=10;
+    grounded=false;
+  }
+  verticalVelocity-=25*dt;
+  player.position.y+=verticalVelocity*dt;
+  if(player.position.y<0){
+    player.position.y=0;
+    verticalVelocity=0;
+    grounded=true;
+  }
+
+  desiredCamera.set(
+    player.position.x+Math.sin(yaw)*9,
+    player.position.y+5+pitch*5,
+    player.position.z+Math.cos(yaw)*9
+  );
+  camera.position.lerp(desiredCamera,1-Math.pow(0.001,dt));
+  camera.lookAt(
+    player.position.x,
+    player.position.y+1.5,
+    player.position.z
+  );
+
+  const zone=player.position.x < -120
+    ? 'OCEANFRONT'
+    : player.position.x > 120
+    ? 'INDUSTRIAL PORT'
+    : 'DOWNTOWN';
+
+  document.getElementById('speed').textContent=
+    Math.round(speed*4);
+  document.querySelector('#stats').innerHTML=
+    'NEO VICE CITY<br>STATUS: EXPLORING<br>SPEED: '+
+    Math.round(speed*4)+' KM/H<br>ZONE: '+zone;
+
+  renderer.render(scene,camera);
+}
+animate();
+
+window.addEventListener('resize',()=>{
+  camera.aspect=innerWidth/innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth,innerHeight);
+});
+</script>
+</body>
+</html>
